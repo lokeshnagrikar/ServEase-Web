@@ -1,26 +1,44 @@
 {
-  "name": "web",
-  "version": "0.1.0",
+  "name": "servease-monorepo",
+  "version": "1.0.0",
   "private": true,
+  "description": "ServEase Hyperlocal Service Marketplace Monorepo",
+  "workspaces": [
+    "frontend/*",
+    "backend/*"
+  ],
   "scripts": {
-    "dev": "next dev --turbo",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "dev": "turbo run dev --concurrency=16",
+    "dev:core": "turbo run dev --filter=@servease/shared-types --filter=@servease/api-gateway --filter=@servease/auth-service --filter=@servease/booking-service --filter=@servease/user-service --filter=@servease/vendor-service",
+    "dev:services": "turbo run dev --filter=@servease/chat-service --filter=@servease/tracking-service --filter=@servease/payment-service --filter=@servease/notification-service --filter=@servease/integration-service",
+    "dev:apps": "turbo run dev --filter=@servease/shared-ui --filter=@servease/customer-app --filter=@servease/vendor-app --filter=@servease/admin-dashboard",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "prisma:migrate": "npx prisma migrate dev",
+    "prisma:push": "npx prisma db push --skip-generate && node -e \"const fs=require('fs'); const {execSync}=require('child_process'); const path=require('path'); const dirs=fs.readdirSync('backend').filter(d=>fs.existsSync(path.join('backend', d, 'prisma', 'schema.prisma'))); dirs.forEach(d=>{ console.log('Pushing schema for ' + d); execSync('npx prisma db push --skip-generate', {cwd: path.join('backend', d), stdio: 'inherit'}); })\"",
+    "prisma:generate": "npx prisma generate && node -e \"const fs=require('fs'); const {execSync}=require('child_process'); const path=require('path'); const dirs=fs.readdirSync('backend').filter(d=>fs.existsSync(path.join('backend', d, 'prisma', 'schema.prisma'))); dirs.forEach(d=>{ console.log('Generating client for ' + d); execSync('npx prisma generate', {cwd: path.join('backend', d), stdio: 'inherit'}); })\"",
+    "prisma:seed": "npx prisma db seed",
+    "prisma:studio": "npx prisma studio",
+    "env:sync": "node -e \"const fs=require('fs'); const path=require('path'); const src='.env'; const dirs=fs.readdirSync('backend').filter(d=>fs.statSync(path.join('backend', d)).isDirectory()); dirs.forEach(d=>{ const dest=path.join('backend', d, '.env'); fs.copyFileSync(src, dest); console.log('Synced .env to ' + dest); })\"",
+    "start:prod:core": "turbo run start:prod --filter=@servease/api-gateway --filter=@servease/auth-service --filter=@servease/booking-service --filter=@servease/user-service --filter=@servease/vendor-service",
+    "start:prod:services": "turbo run start:prod --filter=@servease/chat-service --filter=@servease/tracking-service --filter=@servease/payment-service --filter=@servease/notification-service --filter=@servease/integration-service"
   },
   "dependencies": {
-    "react": "19.0.0-rc-65a56d0e-20241020",
-    "react-dom": "19.0.0-rc-65a56d0e-20241020",
-    "next": "15.0.0"
+    "@prisma/client": "^6.4.1"
   },
   "devDependencies": {
-    "typescript": "^5",
-    "@types/node": "^20",
-    "@types/react": "^18",
-    "@types/react-dom": "^18",
-    "postcss": "^8",
-    "tailwindcss": "^3.4.1",
-    "eslint": "^8",
-    "eslint-config-next": "15.0.0"
-  }
+    "prettier": "^3.2.5",
+    "turbo": "^2.0.4",
+    "typescript": "^5.4.5",
+    "prisma": "^6.4.1",
+    "ts-node": "^10.9.2",
+    "@types/node": "^20.12.7"
+  },
+  "prisma": {
+    "seed": "npx tsx prisma/seed.ts"
+  },
+  "packageManager": "pnpm@9.1.4"
 }

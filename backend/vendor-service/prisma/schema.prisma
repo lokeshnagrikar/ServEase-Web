@@ -1,0 +1,154 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("VENDOR_DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/@prisma/client-vendor"
+}
+
+enum UserRole {
+  CUSTOMER
+  VENDOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum DocumentType {
+  AADHAAR
+  PAN
+  LICENSE
+  CERTIFICATE
+  BUSINESS_REGISTRATION
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PricingType {
+  HOURLY
+  FIXED
+}
+
+model User {
+  id            String      @id @default(uuid()) @db.Uuid
+  email         String?     @unique @db.VarChar(255)
+  phone         String?     @unique @db.VarChar(20)
+  role          UserRole    @default(VENDOR)
+  status        UserStatus  @default(ACTIVE)
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  profile       VendorProfile?
+
+  @@index([phone])
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+model VendorProfile {
+  id                 String               @id @default(uuid()) @db.Uuid
+  userId             String               @unique @map("user_id") @db.Uuid
+  businessName       String               @map("business_name") @db.VarChar(255)
+  bio                String?              @db.Text
+  experienceYears    Int                  @default(0) @map("experience_years") @db.Integer
+  rating             Decimal              @default(5.0) @db.Decimal(2, 1)
+  totalReviews       Int                  @default(0) @map("total_reviews") @db.Integer
+  completedJobs      Int                  @default(0) @map("completed_jobs") @db.Integer
+  verificationLevel  Int                  @default(1) @map("verification_level") @db.Integer
+  onlineStatus       Boolean              @default(false) @map("online_status")
+  hourlyRate         Decimal?             @map("hourly_rate") @db.Decimal(10, 2)
+  profileImage       String?              @map("profile_image") @db.Text
+  vacationMode       Boolean              @default(false) @map("vacation_mode")
+  createdAt          DateTime             @default(now()) @map("created_at")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+
+  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  availability       VendorAvailability[]
+  services           VendorService[]
+  documents          VendorDocument[]
+
+  @@map("vendor_profiles")
+}
+
+model VendorAvailability {
+  id          String        @id @default(uuid()) @db.Uuid
+  vendorId    String        @map("vendor_id") @db.Uuid
+  dayOfWeek   Int           @map("day_of_week") @db.Integer // 0 (Sun) to 6 (Sat)
+  startTime   String        @map("start_time") @db.VarChar(5) // e.g. "09:00"
+  endTime     String        @map("end_time") @db.VarChar(5) // e.g. "18:00"
+  isAvailable Boolean       @default(true) @map("is_available")
+
+  vendor      VendorProfile @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId, dayOfWeek])
+  @@map("vendor_availability")
+}
+
+model ServiceCategory {
+  id          String               @id @default(uuid()) @db.Uuid
+  name        String               @db.VarChar(150)
+  iconUrl     String?              @map("icon_url") @db.Text
+  description String?              @db.Text
+  status      Boolean              @default(true)
+  createdAt   DateTime             @default(now()) @map("created_at")
+  subcategories ServiceSubcategory[]
+
+  @@map("service_categories")
+}
+
+model ServiceSubcategory {
+  id          String          @id @default(uuid()) @db.Uuid
+  categoryId  String          @map("category_id") @db.Uuid
+  name        String          @db.VarChar(150)
+  description String?         @db.Text
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  category    ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  services    VendorService[]
+
+  @@index([categoryId])
+  @@map("service_subcategories")
+}
+
+model VendorService {
+  id            String             @id @default(uuid()) @db.Uuid
+  vendorId      String             @map("vendor_id") @db.Uuid
+  subcategoryId String             @map("subcategory_id") @db.Uuid
+  pricingType   PricingType        @map("pricing_type")
+  basePrice     Decimal            @map("base_price") @db.Decimal(10, 2)
+  description   String?            @db.Text
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  vendor        VendorProfile      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  subcategory   ServiceSubcategory @relation(fields: [subcategoryId], references: [id], onDelete: Cascade)
+
+  @@unique([vendorId, subcategoryId])
+  @@map("vendor_services")
+}
+
+model VendorDocument {
+  id                 String             @id @default(uuid()) @db.Uuid
+  vendorId           String             @map("vendor_id") @db.Uuid
+  documentType       DocumentType       @map("document_type")
+  documentUrl        String             @map("document_url") @db.Text
+  verificationStatus VerificationStatus @default(PENDING) @map("verification_status")
+  uploadedAt         DateTime           @default(now()) @map("uploaded_at")
+  verifiedAt         DateTime?          @map("verified_at")
+
+  vendor             VendorProfile      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId])
+  @@map("vendor_documents")
+}

@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgis/postgis:15-3.3
+    container_name: servease-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Root123
+      POSTGRES_MULTIPLE_DATABASES: servease,servease_auth,servease_user,servease_vendor,servease_booking,servease_payment,servease_review,servease_chat,servease_notification,servease_ai,servease_analytics,servease_tracking,servease_integration
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-postgres-db.sh:/docker-entrypoint-initdb.d/init-postgres-db.sh
+    networks:
+      - servease-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: servease-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - servease-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  servease-network:
+    driver: bridge
